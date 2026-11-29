@@ -536,6 +536,37 @@ graph TD
 - **Regulatory & Privacy Compliance:** Full compliance with HIPAA and GDPR regulations. All Protected Health Information (PHI) is sanitized and de-identified before model inference.
 - **Human-in-the-Loop (HITL):** Deployed strictly as a **Clinical Decision Support System (CDSS)** to augment clinical judgment, never as an autonomous prescribing authority."""))
 
+# SECTION H.2: CLINICAL RAG CHATBOT ASSISTANT
+cells.append(md_cell("""## Section H.2: Retrieval-Augmented Generation (RAG) Clinical Assistant
+### Architecture & Context Grounding for Medical Decision Support
+
+To provide actionable, guideline-backed explanations for clinical risk predictions, CardioGuard AI integrates an embedded **Retrieval-Augmented Generation (RAG)** engine:
+1. **Clinical Knowledge Ingestion:** Automatically indexes authoritative medical knowledge bases including the **ACC/AHA 2024 Clinical Practice Guidelines**, Cleveland clinical research studies, and mathematical formulations for all 7 classification models.
+2. **Semantic Chunking & Vectorization:** Chunks documents by clinical headings and projects them into a continuous metric space via **Sublinear Term-Frequency (TF-IDF)** and **Cosine Similarity Ranking**.
+3. **Context-Grounded Evidence Synthesis:** Retrieves top-$k$ evidence chunks matching physician queries and current patient biomarkers, producing grounded clinical action pathways with verifiable source attribution."""))
+
+cells.append(code_cell("""# Demonstration: Clinical RAG Vector Retrieval & Evidence Synthesis
+from rag_engine import ClinicalRAGEngine
+
+# Initialize RAG Engine
+rag_sys = ClinicalRAGEngine()
+print(f"RAG Knowledge Base Status: {len(rag_sys.chunks)} Semantic Document Chunks Indexed.")
+
+# Test Clinical Inquiry
+sample_query = "Why does a reversible thallium defect (thal=7) carry the highest clinical risk in coronary artery disease?"
+sample_patient = {
+    "age": 62, "trestbps": 155, "chol": 270, "oldpeak": 2.3, "thal": 7.0, "risk_prob": 94.2
+}
+
+rag_output = rag_sys.generate_answer(query=sample_query, patient_context=sample_patient)
+
+print("\\n=== Retrieved Evidentiary Citations ===")
+for idx, ch in enumerate(rag_output["retrieved_chunks"][:2]):
+    print(f"[{idx+1}] {ch['doc_title']} -> {ch['section']} (Match: {ch['score_pct']})")
+
+print(f"\\n=== Grounded Synthesis (Engine: {rag_output['engine_mode']}) ===")
+print(rag_output["answer"])"""))
+
 # SECTION I
 cells.append(md_cell("""## Section I: Presentation, Oral & Viva-Voce Preparation [4 Marks, CO4 L5]
 ### Key Viva Questions & Model Answers:
