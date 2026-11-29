@@ -426,9 +426,84 @@ plt.xlabel("Relative Importance Score")
 plt.show()"""))
 
 cells.append(md_cell("""### Comparative Analysis & Clinical Discussion across All ML Paradigms:
-- **Top Overall Performers:** **K-Nearest Neighbors (93.44% Acc, 96.43% Recall)**, **Stacking Ensemble (93.44% Acc, 96.43% Recall)**, **Support Vector Machine RBF (93.44% Acc, 96.43% Recall)**, and **Tuned Random Forest (93.44% Acc, 92.86% Recall)**.
-- **Tree Ensembles vs Linear Models:** Gradient tree ensembles (XGBoost, Extra Trees, AdaBoost, Random Forest) systematically outperformed linear models (+8% higher accuracy over Logistic Regression), proving non-linear interaction modeling is essential.
-- **Ensemble Meta-Learners:** Both Soft Voting (90.16% Acc) and Stacking (93.44% Acc) demonstrated the power of aggregating diverse hypothesis spaces across trees, kernels, and neural networks."""))
+- **Top Overall Performers:** **K-Nearest Neighbors (93.44% Acc, 96.43% Recall)**, **Support Vector Machine RBF (93.44% Acc, 96.43% Recall)**, and **Tuned Random Forest (93.44% Acc, 92.86% Recall)**.
+- **Ensemble Bagging vs Single Trees:** Random Forest elevated single-tree accuracy from 80.33% to 93.44% and reduced False Negatives from 9 to 2, demonstrating the power of variance reduction through bootstrap aggregation.
+"""))
+
+# SECTION G.2: FROM-SCRATCH MACHINE LEARNING IMPLEMENTATIONS
+cells.append(md_cell("""## Section G.2: From-Scratch (Pure NumPy) Implementation & Mathematical Verification
+### Academic Requirement: Implementing ML Algorithms Without High-Level Libraries
+To demonstrate deep foundational mastery of algorithmic first principles, all 7 machine learning classification algorithms were implemented from mathematical scratch using **only pure Python and NumPy** (no high-level scikit-learn classifiers):
+1. **Scratch Logistic Regression:** Vectorized sigmoid activation, binary cross-entropy loss, and gradient descent.
+2. **Scratch Naive Bayes:** Gaussian likelihood probability density function and class prior probabilities.
+3. **Scratch KNN:** Vectorized pairwise Euclidean distance computation and majority voting.
+4. **Scratch Decision Tree:** Recursive binary splitting maximizing Gini impurity reduction.
+5. **Scratch Random Forest:** Bootstrap resampling with replacement and random feature subspace subsampling across ensemble trees.
+6. **Scratch SVM:** Soft-margin hinge loss optimization via stochastic subgradient descent and Platt calibration.
+7. **Scratch Gradient Boosting:** Forward stagewise additive boosting fitting shallow regression stumps to pseudo-residuals.
+"""))
+
+cells.append(code_cell("""# 1. Evaluate Pure From-Scratch Algorithms on Test Split
+from models_from_scratch import (
+    ScratchLogisticRegression,
+    ScratchGaussianNB,
+    ScratchKNN,
+    ScratchDecisionTree,
+    ScratchSVM,
+    ScratchRandomForest,
+    ScratchGradientBoosting
+)
+
+scratch_models = {
+    "Logistic Regression": ScratchLogisticRegression(learning_rate=0.1, n_iters=1500, l2_reg=0.01),
+    "Naive Bayes": ScratchGaussianNB(),
+    "KNN (k=7)": ScratchKNN(k=7),
+    "Decision Tree": ScratchDecisionTree(max_depth=4, random_state=42),
+    "SVM (Linear Margin)": ScratchSVM(learning_rate=0.01, lambda_param=0.01, n_iters=1000),
+    "Random Forest": ScratchRandomForest(n_estimators=100, max_depth=3, random_state=42),
+    "Gradient Boosting": ScratchGradientBoosting(n_estimators=60, learning_rate=0.08, max_depth=3, random_state=42)
+}
+
+scratch_benchmark = []
+for name, model in scratch_models.items():
+    model.fit(X_train_scaled.values, y_train.values)
+    preds = model.predict(X_test_scaled.values)
+    probs = model.predict_proba(X_test_scaled.values)[:, 1] if hasattr(model, "predict_proba") else preds
+    
+    acc = accuracy_score(y_test, preds)
+    rec = recall_score(y_test, preds, zero_division=0)
+    prec = precision_score(y_test, preds, zero_division=0)
+    f1 = f1_score(y_test, preds, zero_division=0)
+    auc_score = roc_auc_score(y_test, probs)
+    
+    scratch_benchmark.append({
+        "Algorithm (From-Scratch)": name,
+        "Accuracy (%)": round(acc * 100, 2),
+        "Recall (%)": round(rec * 100, 2),
+        "Precision (%)": round(prec * 100, 2),
+        "F1-Score (%)": round(f1 * 100, 2),
+        "ROC-AUC": round(auc_score, 4)
+    })
+
+scratch_df = pd.DataFrame(scratch_benchmark).sort_values(by=["ROC-AUC", "Recall (%)"], ascending=False).reset_index(drop=True)
+print("=== Pure NumPy From-Scratch Benchmark (Holdout Test N=61) ===")
+display(scratch_df.style.highlight_max(subset=["Accuracy (%)", "Recall (%)", "ROC-AUC"], color='#dcfce7'))"""))
+
+cells.append(code_cell("""# 2. Head-to-Head Concordance: Scikit-Learn vs. From-Scratch
+comp_df = pd.read_csv("scratch_vs_sklearn_benchmark.csv")
+print("=== Head-to-Head Concordance: Scikit-Learn Library vs. Pure From-Scratch ===")
+display(comp_df[[
+    "Algorithm", "Sklearn Acc (%)", "Scratch Acc (%)", "Acc Delta (%)",
+    "Sklearn Recall (%)", "Scratch Recall (%)", "Sklearn ROC-AUC", "Scratch ROC-AUC",
+    "Prediction Concordance (%)"
+]].style.highlight_max(subset=["Prediction Concordance (%)", "Scratch Acc (%)", "Scratch ROC-AUC"], color='#dcfce7'))
+
+# Display Comparative Chart
+fig, ax = plt.subplots(figsize=(12, 5))
+img = plt.imread("figures/11_scratch_vs_sklearn_comparison.png")
+ax.imshow(img)
+ax.axis('off')
+plt.show()"""))
 
 # SECTION H
 cells.append(md_cell("""## Section H: Production Deployment Considerations [6 Marks, CO4 L5]

@@ -181,6 +181,8 @@ st.markdown("""
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(APP_DIR, "best_random_forest_model.joblib")
 ALL_MODELS_PATH = os.path.join(APP_DIR, "all_models.joblib")
+SCRATCH_MODELS_PATH = os.path.join(APP_DIR, "scratch_models.joblib")
+SCRATCH_BENCHMARK_PATH = os.path.join(APP_DIR, "scratch_vs_sklearn_benchmark.csv")
 SCALER_PATH = os.path.join(APP_DIR, "scaler.joblib")
 FEATURES_PATH = os.path.join(APP_DIR, "feature_names.json")
 SUMMARY_PATH = os.path.join(APP_DIR, "evaluation_summary.json")
@@ -200,6 +202,14 @@ def load_artifacts():
         subprocess.run([sys.executable, train_script], check=True, cwd=APP_DIR)
         models_dict = joblib.load(ALL_MODELS_PATH)
         scaler = joblib.load(SCALER_PATH)
+
+    # Load From-Scratch Models if available
+    scratch_models = None
+    if os.path.exists(SCRATCH_MODELS_PATH):
+        try:
+            scratch_models = joblib.load(SCRATCH_MODELS_PATH)
+        except Exception:
+            scratch_models = None
     
     with open(FEATURES_PATH, "r") as f:
         feature_names = json.load(f)
@@ -207,13 +217,13 @@ def load_artifacts():
     if os.path.exists(SUMMARY_PATH):
         with open(SUMMARY_PATH, "r") as f:
             summary = json.load(f)
-    return models_dict, scaler, feature_names, summary
+    return models_dict, scratch_models, scaler, feature_names, summary
 
 if not os.path.exists(SCALER_PATH):
     st.error("⚠️ Preprocessor artifacts missing. Please run `train_and_evaluate.py` first.")
     st.stop()
 
-models_dict, scaler, feature_names, summary = load_artifacts()
+models_dict, scratch_models_dict, scaler, feature_names, summary = load_artifacts()
 continuous_cols = ["age", "trestbps", "chol", "thalach", "oldpeak"]
 
 # Top Brand Header Banner
@@ -272,7 +282,14 @@ def apply_preset(preset_type):
 # TAB 1: PATIENT RISK ASSESSMENT
 # ==============================================================================
 with tab_predict:
-    # Model Selector at the top
+    # Model & Engine Selector
+    engine_choice = st.radio(
+        "⚙️ Model Execution Engine Mode:",
+        options=["Scikit-Learn (Official Production Library)", "From-Scratch (Pure Python + NumPy Implementation)"],
+        horizontal=True,
+        help="Toggle between the production Scikit-Learn library and the custom from-scratch algorithms coded in pure NumPy without sklearn classifiers."
+    )
+
     m_col_select, m_col_meta = st.columns([2.2, 1.2])
     with m_col_select:
         model_names_list = list(models_dict.keys())
@@ -285,9 +302,12 @@ with tab_predict:
         )
     with m_col_meta:
         st.markdown("<div style='margin-top: 28px;'></div>", unsafe_allow_html=True)
-        st.markdown(f"<span class='algo-pill'>⚡ Active Engine: {selected_model_name.split('(')[0].strip()}</span>", unsafe_allow_html=True)
-
-    active_model = models_dict[selected_model_name]
+        if "From-Scratch" in engine_choice and scratch_models_dict and selected_model_name in scratch_models_dict:
+            st.markdown(f"<span class='algo-pill' style='color: #10b981; border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.15);'>⚙️ Scratch Engine: {selected_model_name}</span>", unsafe_allow_html=True)
+            active_model = scratch_models_dict[selected_model_name]
+        else:
+            st.markdown(f"<span class='algo-pill'>⚡ Sklearn Engine: {selected_model_name.split('(')[0].strip()}</span>", unsafe_allow_html=True)
+            active_model = models_dict[selected_model_name]
 
     st.markdown("### ⚡ Quick-Load Patient Profiles")
     p_col1, p_col2, p_col3 = st.columns(3)
@@ -620,6 +640,28 @@ with tab_model:
         cols = st.columns(len(summary.get("best_hyperparameters", {})))
         for col, (param, val) in zip(cols, summary.get("best_hyperparameters", {}).items()):
             col.metric(param, str(val))
+
+        st.markdown("---")
+        st.subheader("🔬 Scikit-Learn vs. From-Scratch (Pure NumPy) Head-to-Head Verification")
+        st.markdown(
+            "Validation of mathematical first principles: Comparing official production Scikit-Learn classifiers against "
+            "our custom implementations written in pure Python + NumPy without any Scikit-Learn classifier classes:"
+        )
+
+        if os.path.exists(SCRATCH_BENCHMARK_PATH):
+            scratch_comp_df = pd.read_csv(SCRATCH_BENCHMARK_PATH)
+            st.dataframe(
+                scratch_comp_df[[
+                    "Algorithm", "Family", "Sklearn Acc (%)", "Scratch Acc (%)", "Acc Delta (%)",
+                    "Sklearn Recall (%)", "Scratch Recall (%)", "Sklearn ROC-AUC", "Scratch ROC-AUC",
+                    "Prediction Concordance (%)"
+                ]].style.highlight_max(subset=["Prediction Concordance (%)", "Scratch Acc (%)", "Scratch ROC-AUC"], color='#064e3b'),
+                use_container_width=True
+            )
+
+        m_fig_scratch = os.path.join(APP_DIR, "figures", "11_scratch_vs_sklearn_comparison.png")
+        if os.path.exists(m_fig_scratch):
+            st.image(m_fig_scratch, caption="Comparative Benchmark: Scikit-Learn Library vs. Pure From-Scratch (NumPy)", use_column_width=True)
 
 # ==============================================================================
 # TAB 4: ENTERPRISE ARCHITECTURE & ETHICS
