@@ -7,3 +7,6 @@ __pycache__/
 raw_cleveland.data
 *.zip
 check_models.py
+.env
+.streamlit/secrets.toml
+secrets.toml
